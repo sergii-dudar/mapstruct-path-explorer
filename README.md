@@ -6,6 +6,7 @@ A command-line tool (with IPC support) that provides MapStruct-style path comple
 
 I love to work with java code as professional java software engineer in NeoVim. As also hard user of intellij in previous, I wanted to have similar mapping helping ability as provided by [Intellij MapStruct Pligin](https://plugins.jetbrains.com/plugin/10036-mapstruct-support)
 I have created this tool to use in pair with my neovim config with [blink.cmp](https://github.com/saghen/blink.cmp) completion source.
+Now the Neovim plugin [mapstruct.nvim](https://github.com/sergii-dudar/mapstruct.nvim) uses this server.
 
 # Note
 
@@ -49,7 +50,11 @@ This will create two JAR files in the `target/` directory:
 
 ## NeoVim integration by blink.cmp
 
-Lua IPC client for neovim, right now it's just part of my nvim configuration, and it's also on very early draft state. it's working, but requiring some work testing, improving and stabilization. In my plans in the future - it's to create separated nvim plugin `blink-cmp-java-mapstruct` with automatic installing\updating server.
+The Neovim client of this server is the plugin [mapstruct.nvim](https://github.com/sergii-dudar/mapstruct.nvim).
+The plugin starts the server and sends the IPC requests. It shows the results as [blink.cmp](https://github.com/saghen/blink.cmp)
+completions, and adds go to definition and find references for the `@Mapping` paths.
+The plugin repo also has a script that clones, builds and installs this server.
+See the README of the plugin for the install steps and the options.
 
 ### Screenshots of real working in neovim:
 
@@ -455,5 +460,6 @@ java -version
 - [x] Full IPC protocol with multi-source API
 - [x] Comprehensive test coverage (200+ tests)
 - [x] **Dynamic class reloading** - Detects recompiled classes without server restart
-- [ ] Testing and stabilization work
-- [ ] Create separate nvim plugin `blink-cmp-java-mapstruct` with automatic server installation/updates
+- [x] Testing and stabilization work
+- [x] Create separate nvim plugin [mapstruct.nvim](https://github.com/sergii-dudar/mapstruct.nvim)
+- [ ] Automatic server installation/updates from mapstruct.nvim
