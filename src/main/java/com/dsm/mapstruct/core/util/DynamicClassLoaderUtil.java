@@ -42,9 +42,12 @@ public class DynamicClassLoaderUtil {
         // Collect source locations for all classes
         for (String className : classNames) {
             try {
-                // Locate the class through the system ClassLoader WITHOUT initializing it: this
-                // server must never run static initializers of the user's classes.
-                Class<?> clazz = Class.forName(className, false, ClassLoader.getSystemClassLoader());
+                // Locate the class through this class's own ClassLoader WITHOUT initializing it: this
+                // server must never run static initializers of the user's classes. Not the system
+                // ClassLoader: test runners such as the JUnit console launcher load the project classes
+                // through a child loader, so the system ClassLoader cannot see them.
+                Class<?> clazz = Class.forName(className, false, DynamicClassLoaderUtil.class.getClassLoader());
+                // Class<?> clazz = Class.forName(className, false, ClassLoader.getSystemClassLoader());
                 String location = getClassLocation(clazz);
 
                 if (location != null) {
