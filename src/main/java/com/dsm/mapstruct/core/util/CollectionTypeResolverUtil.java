@@ -7,15 +7,106 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.BaseStream;
 
 /**
  * Resolves generic type parameters from collection types.
  */
 @UtilityClass
 public class CollectionTypeResolverUtil {
+
+    /**
+     * Synthetic path segment for the key type of a map, spelled as MapStruct prints it in
+     * diagnostics ({@code words{:key}}). It is not a property and is never offered as a completion.
+     */
+    public static final String MAP_KEY_SEGMENT = "{:key}";
+
+    /**
+     * Synthetic path segment for the value type of a map, spelled as MapStruct prints it in
+     * diagnostics ({@code words{:value}}). It is not a property and is never offered as a completion.
+     */
+    public static final String MAP_VALUE_SEGMENT = "{:value}";
+
+    /**
+     * Checks if a class holds elements typed by its first type argument.
+     * Covers everything MapStruct forges an element mapping for: arrays, every {@link Iterable}
+     * (lists, sets, queues, plain collections) and streams.
+     */
+    public static boolean isElementContainer(Class<?> clazz) {
+        return clazz.isArray() ||
+               Iterable.class.isAssignableFrom(clazz) ||
+               BaseStream.class.isAssignableFrom(clazz);
+    }
+
+    /**
+     * Checks if a path segment is one of the synthetic map key/value segments.
+     */
+    public static boolean isMapEntrySegment(String segmentName) {
+        return MAP_KEY_SEGMENT.equals(segmentName) || MAP_VALUE_SEGMENT.equals(segmentName);
+    }
+
+    /**
+     * Checks if a class is a map type.
+     */
+    public static boolean isMap(Class<?> clazz) {
+        return Map.class.isAssignableFrom(clazz);
+    }
+
+    /**
+     * Resolves the key or value type of a map field.
+     * For Map<String, Person> and {@link #MAP_VALUE_SEGMENT}, returns Person.class
+     * For raw maps, returns Object.class
+     *
+     * @return the entry type, or null when the field cannot be found
+     */
+    public static Class<?> resolveMapEntryType(Class<?> ownerClass, String fieldName, String segmentName) {
+        try {
+            Field field = findField(ownerClass, fieldName);
+            if (field != null) {
+                int index = MAP_KEY_SEGMENT.equals(segmentName) ? 0 : 1;
+                Class<?> entryType = resolveTypeArgument(field.getGenericType(), index);
+                return entryType != null ? entryType : Object.class;
+            }
+        } catch (Exception e) {
+            // Ignore and return null
+        }
+        return null;
+    }
+
+    /**
+     * Resolves one type argument of a generic type to a class.
+     * Handles plain classes (List<Person>), nested generics (List<Set<Person>> yields Set) and
+     * bounded wildcards (List<? extends Person> yields Person).
+     *
+     * @return the argument class, or null for raw types and unresolvable arguments
+     */
+    private static Class<?> resolveTypeArgument(Type genericType, int index) {
+        if (!(genericType instanceof ParameterizedType parameterizedType)) {
+            return null;
+        }
+
+        Type[] typeArgs = parameterizedType.getActualTypeArguments();
+        if (index >= typeArgs.length) {
+            return null;
+        }
+
+        Type typeArg = typeArgs[index];
+        if (typeArg instanceof WildcardType wildcardType && wildcardType.getUpperBounds().length > 0) {
+            typeArg = wildcardType.getUpperBounds()[0];
+        }
+        if (typeArg instanceof Class<?> argumentClass) {
+            return argumentClass;
+        }
+        if (typeArg instanceof ParameterizedType nested && nested.getRawType() instanceof Class<?> rawClass) {
+            return rawClass;
+        }
+        return null;
+    }
 
     /**
      * Checks if a class is a collection type.
@@ -63,11 +154,9 @@ public class CollectionTypeResolverUtil {
         }
 
         // Handle parameterized types (List<Person>, Set<String>, etc.)
-        if (genericType instanceof ParameterizedType parameterizedType) {
-            Type[] typeArgs = parameterizedType.getActualTypeArguments();
-            if (typeArgs.length > 0 && typeArgs[0] instanceof Class<?>) {
-                return (Class<?>) typeArgs[0];
-            }
+        Class<?> itemType = resolveTypeArgument(genericType, 0);
+        if (itemType != null) {
+            return itemType;
         }
 
         // For raw types or unknown, return Object

@@ -88,6 +88,22 @@ MapStruct uses **property-style syntax** for collection accessors:
 
 SequencedCollection<> implementations (like Lists) supporting `first` and `last` properties.
 
+### Element Type Resolution (tool-only segments)
+
+Editors also use the path to ask for a type: the `className` of the response. To make every
+forged MapStruct mapping answerable, some segments resolve a type even though MapStruct itself
+would not accept them in `@Mapping`. They are never offered as completions.
+
+- `items.first` - element type of any element container: arrays, every `Iterable` (`List`,
+  `Set`, `Queue`, `Collection`) and streams
+- `words.{:key}` - key type of a `Map`
+- `words.{:value}` - value type of a `Map`, e.g. `words.{:value}.text`
+
+The map segments use the notation MapStruct prints in its diagnostics (`words{:value}`). The type
+comes from the generic type of the declaring field: bounded wildcards resolve to their bound
+(`List<? extends Person>` → `Person`) and a nested generic to its raw type
+(`Set<List<Person>>` → `List`).
+
 ### Prefix Matching
 
 - `address.str` - Shows all fields starting with "str" (case-insensitive)
@@ -371,8 +387,10 @@ This provides better UX by showing fields as "writable" when configuring target 
 - Only works with compiled classes on the classpath
 - Requires Java 17+ for `getFirst()`/`getLast()` support on collections and record support
 - Method parameters in paths are ignored (e.g., `get(0)` treats 0 as placeholder)
-- Raw collection types return `Object` as item type
-- Does not support complex generic type scenarios (e.g., nested generics)
+- Raw collection and map types return `Object` as item, key and value type
+- Element, key and value types are read from the declaring field; a property that only has a getter
+  returns `Object`
+- Does not support complex generic type scenarios (e.g., nested generics resolve to their raw type)
 - Only returns public members (fields, getters, setters) as MapStruct can only access public members
 - Returns empty completions for terminal types (primitives, wrapper types like Integer, and String) as they have no useful MapStruct properties to navigate to
 - @MappingTarget handling lives in the editor client; the server only sees the `sources` list it is given

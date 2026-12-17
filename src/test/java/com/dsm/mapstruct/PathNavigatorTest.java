@@ -12,6 +12,10 @@ import com.dsm.mapstruct.testdata.TestClasses.Order;
 import com.dsm.mapstruct.testdata.TestClasses.Person;
 import com.dsm.mapstruct.testdata.TestClasses.PersonRecord;
 import com.dsm.mapstruct.testdata.TestClasses.AddressRecord;
+import com.dsm.mapstruct.testdata.TestClasses.Address;
+import com.dsm.mapstruct.testdata.TestClasses.Country;
+import com.dsm.mapstruct.testdata.TestClasses.Product;
+import com.dsm.mapstruct.testdata.TestClasses.Warehouse;
 import com.dsm.mapstruct.testdata.TestClasses.OrderRecord;
 import com.dsm.mapstruct.core.model.SourceParameter;
 import com.dsm.mapstruct.core.model.FieldInfo.FieldKind;
@@ -809,5 +813,106 @@ class PathNavigatorTest {
         assertThat(direct.className()).isEmpty();
         assertThat(viaSources.completions()).isEmpty();
         assertThat(viaSources.className()).isEmpty();
+    }
+
+    @Test
+    void testResolvesElementTypeOfSet() {
+        CompletionResult result = navigator.navigate(Warehouse.class, "spareProducts.first.", false);
+
+        assertThat(result.className()).isEqualTo(Product.class.getName());
+        assertThat(result.completions()).extracting("name").contains("name", "sku", "price");
+    }
+
+    @Test
+    void testResolvesElementTypeOfEveryElementContainer() {
+        assertThat(navigator.navigate(Warehouse.class, "inventory.first.", false).className())
+                .isEqualTo(Product.class.getName());
+        assertThat(navigator.navigate(Warehouse.class, "queue.first.", false).className())
+                .isEqualTo(Product.class.getName());
+        assertThat(navigator.navigate(Warehouse.class, "feed.first.", false).className())
+                .isEqualTo(Product.class.getName());
+    }
+
+    @Test
+    void testResolvesElementTypeOfBoundedWildcardAndNestedGeneric() {
+        assertThat(navigator.navigate(Warehouse.class, "bounded.first.", false).className())
+                .isEqualTo(Product.class.getName());
+        assertThat(navigator.navigate(Warehouse.class, "batches.first.", false).className())
+                .isEqualTo(List.class.getName());
+    }
+
+    @Test
+    void testRawSetElementFallsBackToObject() {
+        CompletionResult result = navigator.navigate(Warehouse.class, "rawProducts.first.", false);
+
+        assertThat(result.className()).isEqualTo(Object.class.getName());
+    }
+
+    @Test
+    void testResolvesElementTypeOfSetForTarget() {
+        CompletionResult result = navigator.navigateFromSources(
+                List.of(new SourceParameter("$target", Warehouse.class.getName())), "spareProducts.first.", false);
+
+        assertThat(result.className()).isEqualTo(Product.class.getName());
+    }
+
+    @Test
+    void testResolvesMapValueType() {
+        CompletionResult result = navigator.navigate(Warehouse.class, "productsByCode.{:value}.", false);
+
+        assertThat(result.className()).isEqualTo(Product.class.getName());
+        assertThat(result.completions()).extracting("name").contains("name", "sku", "price");
+    }
+
+    @Test
+    void testResolvesMapKeyType() {
+        assertThat(navigator.navigate(Warehouse.class, "productsByCode.{:key}.", false).className())
+                .isEqualTo(String.class.getName());
+        assertThat(navigator.navigate(Warehouse.class, "addressByCountry.{:key}.", false).className())
+                .isEqualTo(Country.class.getName());
+        assertThat(navigator.navigate(Warehouse.class, "addressByCountry.{:value}.", false).className())
+                .isEqualTo(Address.class.getName());
+    }
+
+    @Test
+    void testNavigatesBeyondMapValue() {
+        CompletionResult result = navigator.navigate(Warehouse.class, "addressByCountry.{:value}.country.", false);
+
+        assertThat(result.className()).isEqualTo(Country.class.getName());
+    }
+
+    @Test
+    void testResolvesMapEntryTypesFromSourcesAndTarget() {
+        CompletionResult source = navigator.navigateFromSources(
+                List.of(new SourceParameter("warehouse", Warehouse.class.getName())),
+                "warehouse.productsByCode.{:value}.", false);
+        CompletionResult target = navigator.navigateFromSources(
+                List.of(new SourceParameter("$target", Warehouse.class.getName())),
+                "productsByCode.{:value}.", false);
+
+        assertThat(source.className()).isEqualTo(Product.class.getName());
+        assertThat(target.className()).isEqualTo(Product.class.getName());
+    }
+
+    @Test
+    void testRawMapEntryFallsBackToObject() {
+        assertThat(navigator.navigate(Warehouse.class, "rawMap.{:value}.", false).className())
+                .isEqualTo(Object.class.getName());
+    }
+
+    @Test
+    void testMapEntrySegmentOnlyAppliesToMaps() {
+        CompletionResult onList = navigator.navigate(Person.class, "orders.{:value}.", false);
+        CompletionResult onBean = navigator.navigate(Person.class, "address.{:key}.", false);
+
+        assertThat(onList.className()).isEmpty();
+        assertThat(onBean.className()).isEmpty();
+    }
+
+    @Test
+    void testMapEntrySegmentsAreNeverOfferedAsCompletions() {
+        CompletionResult result = navigator.navigate(Warehouse.class, "productsByCode.", false);
+
+        assertThat(result.completions()).extracting("name").doesNotContain("{:key}", "{:value}", "key", "value");
     }
 }

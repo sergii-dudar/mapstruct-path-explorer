@@ -7,7 +7,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import lombok.experimental.FieldDefaults;
 
+import java.util.Collection;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Test data classes for unit testing.
@@ -437,5 +442,26 @@ public class TestClasses {
         /** Write-only mutator with no getter counterpart. */
         public void addTag(String tag) {
         }
+    }
+
+    /**
+     * Warehouse class with element containers other than List and with maps.
+     * MapStruct forges element mappings for all of them.
+     */
+    @Value
+    @Builder
+    public static class Warehouse {
+        Set<Product> spareProducts;
+        Collection<Product> inventory;
+        Deque<Product> queue;
+        Stream<Product> feed;
+        List<? extends Product> bounded;
+        Set<List<Product>> batches;
+        @SuppressWarnings("rawtypes")
+        Set rawProducts;
+        Map<String, Product> productsByCode;
+        Map<Country, Address> addressByCountry;
+        @SuppressWarnings("rawtypes")
+        Map rawMap;
     }
 }

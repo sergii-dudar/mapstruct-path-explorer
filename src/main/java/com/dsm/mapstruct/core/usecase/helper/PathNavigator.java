@@ -311,17 +311,36 @@ public class PathNavigator {
         if (segment.type() == PathSegment.SegmentType.FIELD) {
             String segmentName = segment.name();
 
+            // Map key/value markers, spelled as MapStruct prints them in diagnostics: words{:value}.
+            // They only resolve a type (used to generate mapping methods for forged map mappings).
+            if (CollectionTypeResolverUtil.isMapEntrySegment(segmentName) && CollectionTypeResolverUtil.isMap(currentType)) {
+                if (lastField != null) {
+                    Class<?> entryType = CollectionTypeResolverUtil.resolveMapEntryType(
+                            lastField.getDeclaringClass(),
+                            lastField.getName(),
+                            segmentName
+                    );
+                    if (entryType != null) {
+                        return entryType;
+                    }
+                }
+
+                // Fallback for raw maps
+                return Object.class;
+            }
+
             // Check if this is a MapStruct collection accessor property (first, last, etc.)
             // MapStruct uses property syntax: orders.first (not orders.getFirst())
-            if (CollectionTypeResolverUtil.isMapStructCollectionProperty(segmentName) && CollectionTypeResolverUtil.isCollection(currentType)) {
+            if (CollectionTypeResolverUtil.isMapStructCollectionProperty(segmentName) && CollectionTypeResolverUtil.isElementContainer(currentType)) {
 
                 // This is a collection property accessor - resolve to item type
                 if (currentType.isArray()) {
                     return currentType.getComponentType();
                 }
 
-                // For List/Collection types, resolve generic type from last field
-                if (lastField != null && CollectionTypeResolverUtil.supportsCollectionAccessors(currentType)) {
+                // Resolve the generic type from the last field. Every element container qualifies,
+                // not only the ones with getFirst(): the element type is what callers ask for.
+                if (lastField != null) {
                     Class<?> itemType = CollectionTypeResolverUtil.resolveCollectionItemType(
                             lastField.getDeclaringClass(),
                             lastField.getName()
